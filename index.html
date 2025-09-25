@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>4자리 번호 생성기</title>
+    
+    <!-- PWA 메타데이터 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="번호생성기">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 30px;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(20px);
+            max-width: 400px;
+            width: 100%;
+        }
+
+        .header {
+            margin-bottom: 40px;
+        }
+
+        .title {
+            font-size: 28px;
+            font-weight: 800;
+            color: #4f46e5;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 16px;
+            color: #64748b;
+            font-weight: 400;
+        }
+
+        .numbers-display {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 40px 0;
+            min-height: 100px;
+            align-items: center;
+        }
+
+        .number-slot {
+            width: 70px;
+            height: 70px;
+            border-radius: 20px;
+            background: linear-gradient(145deg, #f8fafc, #e2e8f0);
+            border: 3px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            font-weight: bold;
+            color: #475569;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .number-slot.waiting {
+            background: linear-gradient(145deg, #fef3c7, #fbbf24);
+            border-color: #f59e0b;
+            color: #92400e;
+            animation: pulse 1.5s infinite;
+        }
+
+        .number-slot.revealed {
+            background: linear-gradient(145deg, #dbeafe, #3b82f6);
+            border-color: #2563eb;
+            color: white;
+            animation: reveal 0.8s ease-out;
+            box-shadow: 0 8px 25px rgba(59, 130, 246, 0.3);
+        }
+
+        .number-slot.current {
+            background: linear-gradient(145deg, #dcfce7, #16a34a);
+            border-color: #15803d;
+            color: white;
+            animation: generate 0.6s ease-out;
+            box-shadow: 0 8px 25px rgba(22, 163, 74, 0.4);
+        }
+
+        @keyframes pulse {
+            0%, 100% { 
+                transform: scale(1);
+                box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            }
+            50% { 
+                transform: scale(1.05);
+                box-shadow: 0 8px 25px rgba(245, 158, 11, 0.3);
+            }
+        }
+
+        @keyframes reveal {
+            0% { 
+                transform: scale(0.3) rotate(-180deg);
+                opacity: 0;
+            }
+            50% { 
+                transform: scale(1.2) rotate(-90deg);
+                opacity: 0.8;
+            }
+            100% { 
+                transform: scale(1) rotate(0deg);
+                opacity: 1;
+            }
+        }
+
+        @keyframes generate {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+
+        .question-mark {
+            opacity: 0.5;
+            font-size: 28px;
+            color: #94a3b8;
+        }
+
+        .generate-btn {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            font-size: 18px;
+            font-weight: 600;
+            padding: 16px 32px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(79, 70, 229, 0.3);
+            margin-bottom: 30px;
+        }
+
+        .generate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 35px rgba(79, 70, 229, 0.4);
+        }
+
+        .generate-btn:active {
+            transform: translateY(0);
+        }
+
+        .generate-btn:disabled {
+            background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .status {
+            font-size: 16px;
+            color: #64748b;
+            margin-top: 20px;
+            min-height: 24px;
+            font-weight: 500;
+        }
+
+        .status.generating {
+            color: #16a34a;
+            animation: fadeInOut 2s infinite;
+        }
+
+        @keyframes fadeInOut {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4f46e5, #7c3aed);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .install-prompt {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(20px);
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+        }
+
+        .install-prompt.show {
+            transform: translateY(0);
+        }
+
+        .install-prompt .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: #64748b;
+            cursor: pointer;
+        }
+
+        .pwa-status {
+            margin-top: 20px;
+            padding: 10px;
+            background: rgba(79, 70, 229, 0.1);
+            border-radius: 10px;
+            font-size: 12px;
+            color: #4f46e5;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 30px 20px;
+            }
+            
+            .number-slot {
+                width: 60px;
+                height: 60px;
+                font-size: 28px;
+            }
+            
+            .numbers-display {
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 class="title">🎲 번호생성기</h1>
+            <p class="subtitle">4자리 숫자를 천천히 생성합니다</p>
+        </div>
+
+        <div class="numbers-display" id="numbersDisplay">
+            <div class="number-slot">
+                <span class="question-mark">?</span>
+            </div>
+            <div class="number-slot">
+                <span class="question-mark">?</span>
+            </div>
+            <div class="number-slot">
+                <span class="question-mark">?</span>
+            </div>
+            <div class="number-slot">
+                <span class="question-mark">?</span>
+            </div>
+        </div>
+
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <button class="generate-btn" id="generateBtn" onclick="generateNumbers()">
+            ✨ 번호 생성하기
+        </button>
+
+        <div class="status" id="status">버튼을 눌러 4자리 번호를 생성해보세요</div>
+
+        <div class="pwa-status" id="pwaStatus">
+            PWA 상태 확인 중...
+        </div>
+    </div>
+
+    <div class="install-prompt" id="installPrompt">
+        <button class="close-btn" onclick="hideInstallPrompt()">&times;</button>
+        <strong>📱 홈 화면에 추가하세요!</strong><br>
+        <small>이 앱을 홈 화면에 추가하면 더 쉽게 사용할 수 있습니다.</small>
+    </div>
+
+    <script>
+        let isGenerating = false;
+        let deferredPrompt;
+
+        // PWA 상태 체크
+        function updatePWAStatus() {
+            const statusElement = document.getElementById('pwaStatus');
+            
+            if ('serviceWorker' in navigator) {
+                statusElement.innerHTML = '🔧 Service Worker 지원됨';
+                
+                navigator.serviceWorker.getRegistration().then(registration => {
+                    if (registration) {
+                        statusElement.innerHTML = '✅ PWA 활성화됨 (오프라인 지원)';
+                    } else {
+                        statusElement.innerHTML = '⚠️ Service Worker 등록 중...';
+                    }
+                });
+            } else {
+                statusElement.innerHTML = '❌ Service Worker 지원 안됨';
+            }
+        }
+
+        // PWA 설치 프롬프트 처리
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            setTimeout(() => {
+                document.getElementById('installPrompt').classList.add('show');
+            }, 3000);
+        });
+
+        function hideInstallPrompt() {
+            document.getElementById('installPrompt').classList.remove('show');
+        }
+
+        // 설치 프롬프트 클릭시 설치 진행
+        document.getElementById('installPrompt').addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                deferredPrompt = null;
+                hideInstallPrompt();
+            }
+        });
+
+        async function generateNumbers() {
+            if (isGenerating) return;
+            
+            isGenerating = true;
+            const btn = document.getElementById('generateBtn');
+            const status = document.getElementById('status');
+            const progressFill = document.getElementById('progressFill');
+            const slots = document.querySelectorAll('.number-slot');
+            
+            // 버튼 비활성화
+            btn.disabled = true;
+            btn.textContent = '생성 중...';
+            
+            // 상태 초기화
+            status.textContent = '번호를 생성하고 있습니다...';
+            status.className = 'status generating';
+            progressFill.style.width = '0%';
+            
+            // 모든 슬롯 초기화
+            slots.forEach(slot => {
+                slot.className = 'number-slot';
+                slot.innerHTML = '<span class="question-mark">?</span>';
+            });
+
+            // 4개 숫자를 2.5초 간격으로 생성
+            for (let i = 0; i < 4; i++) {
+                // 현재 슬롯을 대기 상태로 표시
+                slots[i].className = 'number-slot waiting';
+                
+                // 프로그레스 바 업데이트
+                progressFill.style.width = `${(i / 4) * 100}%`;
+                
+                // 2.5초 대기
+                await sleep(2500);
+                
+                // 랜덤 숫자 생성 (0~9)
+                const randomNumber = Math.floor(Math.random() * 10);
+                
+                // 슬롯에 숫자 표시
+                slots[i].className = 'number-slot current';
+                slots[i].textContent = randomNumber;
+                
+                // 0.5초 후 일반 상태로 변경
+                setTimeout(() => {
+                    slots[i].className = 'number-slot revealed';
+                }, 500);
+                
+                // 상태 메시지 업데이트
+                status.textContent = `${i + 1}/4 번째 숫자 생성됨`;
+            }
+            
+            // 완료 처리
+            progressFill.style.width = '100%';
+            status.textContent = '번호 생성 완료! 🎉';
+            status.className = 'status';
+            
+            // 버튼 활성화
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.textContent = '✨ 다시 생성하기';
+                isGenerating = false;
+            }, 1000);
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // Service Worker 등록
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js')
+                    .then((registration) => {
+                        console.log('✅ SW registered: ', registration);
+                        updatePWAStatus();
+                    })
+                    .catch((registrationError) => {
+                        console.log('❌ SW registration failed: ', registrationError);
+                        document.getElementById('pwaStatus').innerHTML = '❌ Service Worker 등록 실패';
+                    });
+            });
+        }
+
+        // 온라인/오프라인 상태 감지
+        window.addEventListener('online', () => {
+            document.getElementById('status').textContent = '🌐 온라인 상태입니다';
+        });
+
+        window.addEventListener('offline', () => {
+            document.getElementById('status').textContent = '📱 오프라인 모드입니다';
+        });
+
+        // 페이지 로드 시 PWA 상태 체크
+        window.addEventListener('load', () => {
+            updatePWAStatus();
+        });
+    </script>
+</body>
+</html>
